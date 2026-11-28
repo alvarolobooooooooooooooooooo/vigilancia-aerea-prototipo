@@ -1,7 +1,7 @@
 // Íconos de Lucide (https://lucide.dev, licencia ISC): un solo juego, trazo 2, puntas redondas.
 // La app usa el mismo juego con lucide-react-native.
 const ESCUDO = '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>';
-window.ICONOS = {
+export const ICONOS = {
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
@@ -49,6 +49,6 @@ window.ICONOS = {
   hexagon: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
 };
-window.ico = (nombre, clase = '') => `<svg class="i ${clase}" viewBox="0 0 24 24" aria-hidden="true">${window.ICONOS[nombre]}</svg>`;
+export const ico = (nombre, clase = '') => `<svg class="i ${clase}" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[nombre]}</svg>`;
 // Marca de la app: las cuatro esquinas de un recuadro de detección.
-window.LOGO = '<svg class="logo" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V8a2 2 0 0 1 2-2h8"/><path d="M32 6h8a2 2 0 0 1 2 2v8"/><path d="M42 32v8a2 2 0 0 1-2 2h-8"/><path d="M16 42H8a2 2 0 0 1-2-2v-8"/><path d="M17 31 24 17l7 14" stroke-width="3.5"/></svg>';
+export const LOGO = '<svg class="logo" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V8a2 2 0 0 1 2-2h8"/><path d="M32 6h8a2 2 0 0 1 2 2v8"/><path d="M42 32v8a2 2 0 0 1-2 2h-8"/><path d="M16 42H8a2 2 0 0 1-2-2v-8"/><path d="M17 31 24 17l7 14" stroke-width="3.5"/></svg>';

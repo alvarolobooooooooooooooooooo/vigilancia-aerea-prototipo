@@ -1,5 +1,5 @@
 // GENERADO por diseno/generar-tokens.mjs. No editar a mano.
-window.TOKENS = {
+export const T = {
   "$comentario": "Fuente única de verdad del diseño. La app (React Native) la importa tal cual; el prototipo la convierte a CSS con diseno/generar-tokens.mjs. Reglas en docs/diseno.md.",
   "espacio": {
     "1": 4,
@@ -128,3 +128,4 @@ window.TOKENS = {
     }
   }
 };
+export const CL = T.clases;

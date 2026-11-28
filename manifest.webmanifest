@@ -1,0 +1,17 @@
+{
+  "name": "Vigilancia Aérea",
+  "short_name": "Vigilancia",
+  "description": "Alertas y video de la estación de tierra de drones. Humano en el circuito.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0D0F11",
+  "theme_color": "#3A3F45",
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

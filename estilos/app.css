@@ -1,4 +1,4 @@
-/* Prototipo de «Vigilancia Aérea». Reglas: docs/diseno.md.
+/* PWA «Vigilancia Aérea». Reglas: docs/diseno.md.
    Solo tokens de tokens.css: letra 12·14·16·20·24·32·40 (rótulo de pestaña 11),
    espacio de 4 en 4, cantos 4·8·12, toque ≥ 44. */
 
@@ -54,7 +54,8 @@ svg.i.mini { width: 16px; height: 16px; }
   position: absolute; z-index: 60; top: 11px; left: 50%;
   width: 126px; height: 37px; margin-left: -63px; border-radius: 20px; background: #000;
 }
-@media (max-width: 500px) {
+/* En el teléfono (o instalada) ocupa toda la pantalla: sin marco ni barra de estado imitada. */
+@media (max-width: 500px), (display-mode: standalone) {
   body { display: block; background: var(--fondo); }
   .telefono { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
   .pantalla-tel { border-radius: 0; }
@@ -83,11 +84,12 @@ body.sin-marco .pantalla-tel { border-radius: 0; }
   display: grid; place-items: center;
   font-size: var(--l-12); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
 }
-@media (max-width: 500px) { .franja { top: env(safe-area-inset-top, 0px); } }
+/* La franja de clasificación cubre también la zona de la barra de estado (texto blanco del sistema encima). */
+@media (max-width: 500px), (display-mode: standalone) { .franja { top: 0; height: calc(var(--m-franjaClasificacion) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); } }
 
 /* ---------- Pila de pantallas ---------- */
 .pila { position: absolute; left: 0; right: 0; bottom: 0; top: calc(59px + var(--m-franjaClasificacion)); }
-@media (max-width: 500px) { .pila { top: calc(env(safe-area-inset-top, 0px) + var(--m-franjaClasificacion)); } }
+@media (max-width: 500px), (display-mode: standalone) { .pila { top: calc(env(safe-area-inset-top, 0px) + var(--m-franjaClasificacion)); } }
 .vista {
   position: absolute; inset: 0;
   background: var(--fondo);
@@ -225,7 +227,7 @@ body.sin-marco .pantalla-tel { border-radius: 0; }
   background: var(--barra);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
-@media (max-width: 500px) { .pestanas { height: calc(var(--m-barraPestanas) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); } }
+@media (max-width: 500px), (display-mode: standalone) { .pestanas { height: calc(var(--m-barraPestanas) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); } }
 .pestana { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tinta3); position: relative; }
 .pestana .ico { width: 48px; height: 28px; display: grid; place-items: center; border-radius: var(--canto-medio); }
 .pestana span { font-size: var(--l-rotulo); font-weight: 500; }
@@ -317,7 +319,7 @@ button.fila:active { background: var(--superficie2); }
   background: var(--barra);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
 }
-@media (max-width: 500px) { .barra-acciones { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--e-2)); } }
+@media (max-width: 500px), (display-mode: standalone) { .barra-acciones { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--e-2)); } }
 .barra-acciones .boton { padding: 0 var(--e-3); }
 .barra-acciones .mas { width: var(--m-botonCampo); padding: 0; }
 .barra-acciones.decidida { grid-template-columns: 1fr auto; align-items: center; }
@@ -334,7 +336,7 @@ button.fila:active { background: var(--superficie2); }
   transform: translateY(100%);
   padding-bottom: 34px;
 }
-@media (max-width: 500px) { .hoja { padding-bottom: env(safe-area-inset-bottom, 0px); } }
+@media (max-width: 500px), (display-mode: standalone) { .hoja { padding-bottom: env(safe-area-inset-bottom, 0px); } }
 [data-tema='noche'] .hoja { background: var(--superficie2); }
 .hoja.anim { transition: transform 300ms var(--ease-hoja); }
 .hoja .asa { height: 24px; flex: none; display: grid; place-items: center; touch-action: none; cursor: grab; }
@@ -392,11 +394,11 @@ button.fila:active { background: var(--superficie2); }
 .toast b { display: block; font-size: var(--l-16); font-weight: 600; }
 .toast.visible { transform: translateY(0); opacity: 1; }
 .toast.saliendo { transition-duration: var(--t-salida); }
-@media (max-width: 500px) { .toast { top: calc(env(safe-area-inset-top, 0px) + var(--m-franjaClasificacion) + var(--e-2)); } }
+@media (max-width: 500px), (display-mode: standalone) { .toast { top: calc(env(safe-area-inset-top, 0px) + var(--m-franjaClasificacion) + var(--e-2)); } }
 
 /* ---------- Fuentes ---------- */
 .fuente { background: var(--superficie); border-radius: var(--canto-grande); overflow: hidden; width: 100%; text-align: left; display: block; }
-.fuente .vista-previa { position: relative; aspect-ratio: 16 / 9; background: #111 center / cover no-repeat; }
+.fuente .vista-previa { position: relative; aspect-ratio: 16 / 9; background: #111 center / cover no-repeat; transition: background-image 0s; }
 .fuente.sin-senal .vista-previa { filter: grayscale(1) brightness(0.55); }
 .fuente .hud { position: absolute; left: var(--e-2); bottom: var(--e-2); display: flex; gap: var(--e-1); }
 .hud-cuenta { display: flex; align-items: center; gap: var(--e-1); background: rgba(13, 15, 17, 0.72); color: #fff; font-size: var(--l-12); font-weight: 700; padding: 2px var(--e-2) 2px var(--e-1); border-radius: var(--canto-chico); }
@@ -409,7 +411,10 @@ button.fila:active { background: var(--superficie2); }
 
 /* ---------- En vivo ---------- */
 .video { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; flex: none; }
-.video img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.video img, .video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.video img:not([src]) { visibility: hidden; }
+.captura img:not([src]) { visibility: hidden; }
+.captura img, .miniatura, .video img { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .video .hud-caja { position: absolute; border: 2px solid var(--c); transition: transform 900ms linear; }
 .video .hud-caja span { position: absolute; left: -2px; bottom: 100%; background: var(--c); color: #111417; font-size: var(--l-12); font-weight: 700; line-height: 16px; padding: 0 var(--e-1); white-space: nowrap; }
 .video .esquina-sup { position: absolute; top: var(--e-2); right: var(--e-2); display: flex; gap: var(--e-2); align-items: center; background: rgba(13, 15, 17, 0.72); color: #fff; padding: var(--e-1) var(--e-2); border-radius: var(--canto-chico); font-size: var(--l-12); font-weight: 600; }
@@ -477,4 +482,9 @@ button.fila:active { background: var(--superficie2); }
 }
 @media (hover: hover) and (pointer: fine) {
   button.fila:hover, .filtro:hover, .boton.suave:hover { filter: brightness(1.04); }
+}
+
+/* Al final para que gane: en el teléfono o instalada no se imita la barra de estado ni la isla. */
+@media (max-width: 500px), (display-mode: standalone) {
+  .pantalla-tel .isla, .pantalla-tel .estado-ios { display: none; }
 }

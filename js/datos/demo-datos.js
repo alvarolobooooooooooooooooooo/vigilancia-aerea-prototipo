@@ -1,9 +1,9 @@
-// Datos de ejemplo del prototipo. Mismas escenas y recuadros que el servidor simulado
+// Datos del modo demostración (sin estación). Mismas escenas y recuadros que el servidor simulado
 // (servidor-simulado/escenas/escenas.json). Los recuadros se marcaron a mano sobre cada foto.
 const ahora = Date.now();
 const hace = (s) => new Date(ahora - s * 1000).toISOString();
 
-window.ESCENAS = {
+export const ESCENAS = {
   plaza: { src: 'img/plaza.jpg', w: 1280, h: 854 },
   carretera: { src: 'img/carretera.jpg', w: 1280, h: 853 },
   llano: { src: 'img/llano.jpg', w: 1280, h: 853 },
@@ -12,7 +12,7 @@ window.ESCENAS = {
 };
 
 // Lo que el detector «ve» en cada escena (para el video en vivo y los contadores).
-window.OBJETOS = {
+export const OBJETOS = {
   plaza: [
     { id: 1452, cls: 'person', b: [808, 355, 960, 472], conf: 0.86 },
     { id: 1451, cls: 'person', b: [486, 276, 556, 344], conf: 0.74 },
@@ -34,7 +34,7 @@ window.OBJETOS = {
   rio: [],
 };
 
-window.FUENTES = [
+export const FUENTES = [
   { id: 'DRN-01', nombre: 'Cerro Uyuca', tipo: 'dron', escena: 'valle', estado: 'transmitiendo', res: '1080p', fps: 30, latencia: 180, mbps: 3.8, modelo: 'VisDrone' },
   { id: 'DRN-02', nombre: 'Paso La Montañita', tipo: 'dron', escena: 'carretera', estado: 'transmitiendo', res: '1080p', fps: 27, latencia: 420, mbps: 1.2, modelo: 'VisDrone', bajoConsumo: true },
   { id: 'CAM-01', nombre: 'Plaza del puesto', tipo: 'camara', escena: 'plaza', estado: 'transmitiendo', res: '1080p', fps: 30, latencia: 90, mbps: 5.1, modelo: 'COCO base' },
@@ -42,13 +42,13 @@ window.FUENTES = [
   { id: 'DRN-03', nombre: 'Río Choluteca', tipo: 'dron', escena: 'rio', estado: 'sin_senal', desde: hace(184), modelo: 'VisDrone' },
 ];
 
-window.ZONAS = [
+export const ZONAS = [
   { id: 'Z1', nombre: 'Acceso norte', prioridad: 'alta', vehiculos: true },
   { id: 'Z2', nombre: 'Camino al llano', prioridad: 'normal', vehiculos: true },
 ];
 
 // status: new · seen · confirmed · false_positive · duplicate · escalated
-window.ALERTAS = [
+export const ALERTAS = [
   { id: 'A-0148', cls: 'person', conf: 0.84, fuente: 'CAM-01', escena: 'plaza', track: 1460, frame: 18412, b: [812, 349, 962, 468], t: hace(12), status: 'new', posibleDup: 'A-0147', geo: { lat: 14.08121, lon: -87.19342, err: 12 } },
   { id: 'A-0147', cls: 'person', conf: 0.86, fuente: 'CAM-01', escena: 'plaza', track: 1452, frame: 18344, b: [808, 355, 960, 472], t: hace(44), status: 'new', geo: { lat: 14.08119, lon: -87.19339, err: 12 } },
   { id: 'A-0146', cls: 'person', conf: 0.74, fuente: 'CAM-01', escena: 'plaza', track: 1451, frame: 18329, b: [486, 276, 556, 344], t: hace(58), status: 'new', geo: { lat: 14.08127, lon: -87.19351, err: 12 } },
@@ -62,11 +62,11 @@ window.ALERTAS = [
 ];
 
 // Alertas que «llegan» mientras se usa el prototipo.
-window.POR_LLEGAR = [
+export const POR_LLEGAR = [
   { cls: 'person', conf: 0.67, fuente: 'CAM-01', escena: 'plaza', track: 1466, b: [490, 272, 560, 346] },
   { cls: 'car', conf: 0.88, fuente: 'DRN-02', escena: 'carretera', track: 402, b: [1028, 425, 1077, 452], zona: 'Z1' },
   { cls: 'person', conf: 0.45, fuente: 'CAM-01', escena: 'plaza', track: 1471, b: [548, 284, 582, 336] },
 ];
 
-window.USUARIO = { usuario: 'operador1', nombre: 'Cabo L. Mejía', rol: 'Operador', unidad: 'Destacamento Norte', dispositivo: 'VA-7F3K' };
-window.CONFIG = { clasificacion: { texto: 'USO OFICIAL', fondo: '#3A3F45', tinta: '#FFFFFF' }, bloqueoMin: 5, estacion: 'EST-01' };
+export const USUARIO = { usuario: 'operador1', nombre: 'Cabo L. Mejía', rol: 'Operador', unidad: 'Destacamento Norte', dispositivo: 'VA-7F3K' };
+export const CONFIG = { clasificacion: { texto: 'USO OFICIAL', fondo: '#3A3F45', tinta: '#FFFFFF' }, bloqueoMin: 5, estacion: 'EST-01' };
