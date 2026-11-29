@@ -77,7 +77,7 @@ function iniciarPantalla() {
     }
     if (!vv || !sinZoom) return;
     const tecleando = escribiendo() && innerHeight - vv.height > 120;
-    // Barra de estado OPACA (apple-mobile-web-app-status-bar-style = black): iOS pone la app debajo de la hora y
+    // Barra de estado OPACA (apple-mobile-web-app-status-bar-style = default, como BloK): iOS pone la app debajo de la hora y
     // hasta el borde de abajo. Con la translúcida, en iOS reciente la app instalada quedaba 62 pt más corta que la
     // pantalla y abajo no se podía pintar nada (probado en un iPhone Pro Max).
     const alto = vv.height, arriba = Math.max(0, vv.offsetTop);
@@ -103,7 +103,9 @@ function pintarFranja() {
 function aplicarTema() {
   const t = E.temaElegido === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'dia') : E.temaElegido;
   tel.dataset.tema = t; document.body.dataset.tema = t;
-  document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', E.config.clasificacion.fondo);
+  // La zona de la hora (barra de estado opaca) sigue el tema elegido en la app, no solo el del sistema.
+  const fondo = T.temas[t].fondo;
+  $$('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', fondo); m.setAttribute('media', 'all'); });
 }
 
 function escucharEventos() {
