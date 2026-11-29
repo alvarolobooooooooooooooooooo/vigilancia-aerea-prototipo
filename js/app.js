@@ -23,9 +23,13 @@ async function arrancar() {
   const fase = await F.iniciar();
   const ir = P.get('pantalla');
   if (E.modo === 'demo' && ir) return UI.irPrueba(ir, P);
+  // Si se recargó para aplicar el tema a la barra de estado, se vuelve a la misma pestaña y sin entrada escalonada.
+  const volverA = sessionStorage.getItem('va-volver-a');
+  sessionStorage.removeItem('va-volver-a');
+  if (volverA) E.pestana = volverA;
   if (fase === 'bloqueada') UI.pantallaBloqueo();
   else if (fase === 'sin_sesion') UI.pantallaLogin();
-  else UI.montarApp('alertas', { entrada: true }); // al abrir la app el contenido entra escalonado
+  else UI.montarApp(volverA || 'alertas', { entrada: !volverA }); // al abrir la app el contenido entra escalonado
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {

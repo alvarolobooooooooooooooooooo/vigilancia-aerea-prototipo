@@ -104,8 +104,24 @@ function aplicarTema() {
   const t = E.temaElegido === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'dia') : E.temaElegido;
   tel.dataset.tema = t; document.body.dataset.tema = t;
   // La zona de la hora (barra de estado opaca) sigue el tema elegido en la app, no solo el del sistema.
+  // Se pone una etiqueta NUEVA en lugar de cambiar la vieja: es lo que hace más probable que el navegador la relea.
   const fondo = T.temas[t].fondo;
-  $$('meta[name="theme-color"]').forEach((m) => { m.setAttribute('content', fondo); m.setAttribute('media', 'all'); });
+  const viejas = $$('meta[name="theme-color"]');
+  if (viejas.length !== 1 || viejas[0].content !== fondo) {
+    const m = document.createElement('meta');
+    m.name = 'theme-color'; m.content = fondo;
+    viejas.forEach((v) => v.replaceWith(document.createComment('theme-color')));
+    document.head.append(m);
+  }
+  document.documentElement.style.backgroundColor = fondo;
+}
+// En el iPhone, la app instalada fija el color de la hora al abrirse (WebKit): para que el tema nuevo llegue
+// también ahí, se recarga sola y vuelve a esta misma pestaña. Con datos reales eso pide Face ID otra vez.
+const iosInstalada = () => navigator.standalone === true;
+function recargarParaBarraDeEstado(pestana) {
+  if (!iosInstalada()) return;
+  sessionStorage.setItem('va-volver-a', pestana);
+  setTimeout(() => location.reload(), 320); // después de que la pastilla del segmentado llegue a su sitio
 }
 
 function escucharEventos() {
@@ -1059,7 +1075,7 @@ function pantallaCuenta() {
   requestAnimationFrame(() => pintar(false));
   n.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.tema) { if (E.temaElegido === b.dataset.tema) return; E.temaElegido = b.dataset.tema; localStorage.setItem('va-tema', E.temaElegido); haptico('seleccion'); pintar(true); setTimeout(aplicarTema, 120); return; }
+    if (b.dataset.tema) { if (E.temaElegido === b.dataset.tema) return; E.temaElegido = b.dataset.tema; localStorage.setItem('va-tema', E.temaElegido); haptico('seleccion'); pintar(true); setTimeout(aplicarTema, 120); recargarParaBarraDeEstado('cuenta'); return; }
     if ('avisos' in b.dataset) {
       vibrar(VIBRA_ALERTA);
       const r = await F.activarAvisos().catch(() => 'error');
