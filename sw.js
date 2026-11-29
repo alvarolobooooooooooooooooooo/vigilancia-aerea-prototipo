@@ -1,6 +1,6 @@
 // Service worker: la app abre sin red (núcleo en caché) y recibe avisos con la app cerrada.
 // Nada de la API (/api/) se guarda aquí: los datos van cifrados en la bóveda, nunca en la caché.
-const CACHE = 'va-v4';
+const CACHE = 'va-v5';
 const NUCLEO = ['./', './index.html', './manifest.webmanifest', './estilos/tokens.css', './estilos/app.css',
   './js/app.js', './js/ui.js', './js/estado.js', './js/formato.js', './js/iconos.js', './js/tokens.js',
   './js/datos/demo.js', './js/datos/demo-datos.js', './iconos/icono-192.png'];

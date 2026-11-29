@@ -77,26 +77,14 @@ function iniciarPantalla() {
     }
     if (!vv || !sinZoom) return;
     const tecleando = escribiendo() && innerHeight - vv.height > 120;
-    let alto = vv.height, arriba = Math.max(0, vv.offsetTop);
-    // Instalada en iPhone con la barra de estado translúcida, iOS informa un alto SIN la franja de arriba
-    // (en un Pro Max: 894 en vez de 956) aunque la app se dibuja debajo de ella: la barra de pestañas quedaba
-    // 62 pt antes del borde. Sin teclado se usa el alto real de la pantalla; lo que faltaba se suma también
-    // con el teclado abierto.
-    const completa = navigator.standalone === true ? altoPantallaCompleta() : null; // solo iPhone/iPad (Android no dibuja bajo la barra de estado)
-    if (completa && !tecleando) { faltante = Math.max(0, completa - vv.height); alto = completa; arriba = 0; }
-    else if (tecleando) alto = vv.height + faltante;
+    // Barra de estado OPACA (apple-mobile-web-app-status-bar-style = black): iOS pone la app debajo de la hora y
+    // hasta el borde de abajo. Con la translúcida, en iOS reciente la app instalada quedaba 62 pt más corta que la
+    // pantalla y abajo no se podía pintar nada (probado en un iPhone Pro Max).
+    const alto = vv.height, arriba = Math.max(0, vv.offsetTop);
     raizDoc.style.setProperty('--vv-alto', `${Math.round(alto)}px`);
     raizDoc.style.setProperty('--vv-arriba', `${Math.round(arriba)}px`);
     raizDoc.toggleAttribute('data-teclado', tecleando);
     moverIndicador();
-  };
-  let faltante = 0;
-  // Alto de la pantalla física en la orientación actual, solo si la app la ocupa a lo ancho (no en iPad dividido).
-  const altoPantallaCompleta = () => {
-    const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
-    const horizontal = innerWidth > innerHeight;
-    const ancho = horizontal ? b : a, altoP = horizontal ? a : b;
-    return Math.abs(innerWidth - ancho) <= 2 && altoP >= innerHeight ? altoP : null;
   };
   const pronto = () => { reajustes.forEach(clearTimeout); reajustes = [0, 150, 400, 1000].map((ms) => setTimeout(ajustar, ms)); };
   window.visualViewport?.addEventListener('resize', ajustar);
