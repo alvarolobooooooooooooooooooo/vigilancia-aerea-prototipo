@@ -25,7 +25,7 @@ async function arrancar() {
   if (E.modo === 'demo' && ir) return UI.irPrueba(ir, P);
   if (fase === 'bloqueada') UI.pantallaBloqueo();
   else if (fase === 'sin_sesion') UI.pantallaLogin();
-  else UI.montarApp('alertas');
+  else UI.montarApp('alertas', { entrada: true }); // al abrir la app el contenido entra escalonado
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {

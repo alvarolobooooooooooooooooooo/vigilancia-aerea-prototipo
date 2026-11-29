@@ -92,6 +92,7 @@ body.sin-marco .pantalla-tel { border-radius: 0; }
 @media (max-width: 500px), (display-mode: standalone) { .pila { top: calc(env(safe-area-inset-top, 0px) + var(--m-franjaClasificacion)); } }
 .vista {
   position: absolute; inset: 0;
+  touch-action: pan-y pinch-zoom; /* lo horizontal es del gesto de volver */
   background: var(--fondo);
   display: flex; flex-direction: column;
   will-change: transform;
@@ -155,7 +156,7 @@ body.sin-marco .pantalla-tel { border-radius: 0; }
   flex: none; height: var(--m-toque); padding: 0 var(--e-4); border-radius: var(--canto-medio);
   background: var(--superficie); color: var(--tinta); font-size: var(--l-14); font-weight: 600;
   display: flex; align-items: center; gap: var(--e-2);
-  transition: transform var(--t-presion) var(--ease-out);
+  transition: transform var(--t-presion) var(--ease-out), background-color var(--t-chico) var(--ease-out), color var(--t-chico) var(--ease-out);
 }
 .filtro .cuenta { color: var(--tinta2); font-weight: 400; }
 .filtro[aria-pressed='true'] { background: var(--accion); color: var(--sobreAccion); }
@@ -225,14 +226,19 @@ body.sin-marco .pantalla-tel { border-radius: 0; }
   height: calc(var(--m-barraPestanas) + 34px); padding-bottom: 34px;
   display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--barra);
-  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: inset 0 0.5px 0 var(--linea); /* línea fina arriba, como la barra de iOS */
 }
 @media (max-width: 500px), (display-mode: standalone) { .pestanas { height: calc(var(--m-barraPestanas) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); } }
-.pestana { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tinta3); position: relative; }
-.pestana .ico { width: 48px; height: 28px; display: grid; place-items: center; border-radius: var(--canto-medio); }
+.pestana { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--tinta3); position: relative; z-index: 1; transition: color var(--t-chico) var(--ease-out); }
+.pestana .ico { width: 48px; height: 28px; display: grid; place-items: center; border-radius: var(--canto-medio); transition: color var(--t-chico) var(--ease-out), transform var(--t-presion) var(--ease-out); }
+.pestana:active .ico { transform: scale(0.92); }
+/* La pastilla de la pestaña elegida se desliza de una a otra (la mueve ui.js); la primera vez se coloca sin animar. */
+.indicador-pestana { position: absolute; z-index: 0; left: 0; top: 0; width: 48px; height: 28px; border-radius: var(--canto-medio); background: var(--accion); pointer-events: none; }
+.indicador-pestana.listo { transition: transform 250ms var(--ease-in-out); }
 .pestana span { font-size: var(--l-rotulo); font-weight: 500; }
 .pestana[aria-selected='true'] { color: var(--tinta); }
-.pestana[aria-selected='true'] .ico { background: var(--accion); color: var(--sobreAccion); }
+.pestana[aria-selected='true'] .ico { color: var(--sobreAccion); }
 .pestana[aria-selected='true'] span { font-weight: 700; }
 .pestana .globo {
   position: absolute; top: 2px; left: calc(50% + 10px); min-width: 20px; height: 20px; padding: 0 var(--e-1);
@@ -487,4 +493,13 @@ button.fila:active { background: var(--superficie2); }
 /* Al final para que gane: en el teléfono o instalada no se imita la barra de estado ni la isla. */
 @media (max-width: 500px), (display-mode: standalone) {
   .pantalla-tel .isla, .pantalla-tel .estado-ios { display: none; }
+}
+
+/* En el teléfono: la app mide exactamente lo que se ve (ui.js → iniciarPantalla), así la barra de abajo
+   queda pegada al borde con su zona segura aunque el iPhone se quede con medidas viejas. */
+@media (max-width: 500px), (display-mode: standalone) {
+  html, body { height: 100%; overflow: hidden; }
+  .telefono { position: fixed; left: 0; right: 0; top: var(--vv-arriba, 0px); width: auto; height: var(--vv-alto, 100dvh); }
+  html[data-teclado] .pestanas { height: var(--m-barraPestanas); padding-bottom: 0; }
+  html[data-teclado] .hoja { padding-bottom: var(--e-2); }
 }

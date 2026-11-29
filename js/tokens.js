@@ -105,7 +105,7 @@ export const T = {
       "peligroTinta": "#F2B8B8",
       "velo": "rgba(0,0,0,0.6)",
       "sombra": "rgba(0,0,0,0)",
-      "barra": "rgba(22,25,28,0.82)"
+      "barra": "rgba(22,25,28,0.94)"
     },
     "dia": {
       "fondo": "#ECEEF0",
@@ -124,7 +124,7 @@ export const T = {
       "peligroTinta": "#8A1F1F",
       "velo": "rgba(17,20,23,0.45)",
       "sombra": "rgba(17,20,23,0.08)",
-      "barra": "rgba(255,255,255,0.86)"
+      "barra": "rgba(255,255,255,0.94)"
     }
   }
 };

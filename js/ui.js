@@ -29,6 +29,10 @@ export function montar(fuente) {
       <div class="cubierta" id="cubierta">${LOGO}</div>
     </div></div>`;
   tel = $('#tel'); pila = $('#pila');
+  // iOS no aplica :active (la presión de 0,97) si nadie escucha los toques: con esto la respuesta es inmediata.
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  prepararHaptico();
+  iniciarPantalla();
   pintarFranja(); aplicarTema();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
   const reloj = () => { const d = new Date(); $('#reloj').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -49,6 +53,42 @@ export function montar(fuente) {
 }
 let ultimoUso = Date.now();
 function bloquearAhora() { F.bloquear(); pantallaBloqueo(); }
+
+/* Medidas reales de la pantalla en iPhone (lo mismo que resolvió BloK).
+   - La app ocupa exactamente lo que se ve (visualViewport): la barra de pestañas queda pegada al borde de abajo,
+     con su zona segura, y con el teclado abierto lo de abajo sube por encima del teclado.
+   - Instalada, el iPhone a veces se queda con medidas viejas al volver de otra app o tras usar el teclado:
+     si la pantalla quedó encogida se la obliga a medirse otra vez. */
+function iniciarPantalla() {
+  const raizDoc = document.documentElement;
+  const instalada = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const maximo = new Map();
+  let ultimaCura = 0, curas = 0, reajustes = [];
+  const escribiendo = () => !!document.activeElement?.matches?.('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])');
+  const curar = () => { document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = ''; void document.body.offsetHeight; };
+  const ajustar = () => {
+    const vv = window.visualViewport;
+    const sinZoom = !vv || Math.abs(vv.scale - 1) < 0.01;
+    if (instalada && !escribiendo() && sinZoom) {
+      const m = Math.max(maximo.get(innerWidth) || 0, innerHeight);
+      maximo.set(innerWidth, m);
+      if (innerHeight >= m - 4) curas = 0;
+      else if (curas < 3 && Date.now() - ultimaCura > 500) { curas++; ultimaCura = Date.now(); curar(); }
+    }
+    if (!vv || !sinZoom) return;
+    raizDoc.style.setProperty('--vv-alto', `${Math.round(vv.height)}px`);
+    raizDoc.style.setProperty('--vv-arriba', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    raizDoc.toggleAttribute('data-teclado', escribiendo() && innerHeight - vv.height > 120);
+    moverIndicador();
+  };
+  const pronto = () => { reajustes.forEach(clearTimeout); reajustes = [0, 150, 400, 1000].map((ms) => setTimeout(ajustar, ms)); };
+  window.visualViewport?.addEventListener('resize', ajustar);
+  window.visualViewport?.addEventListener('scroll', ajustar);
+  ['resize', 'orientationchange', 'pageshow', 'focus'].forEach((t) => addEventListener(t, pronto));
+  document.addEventListener('focusout', pronto);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pronto(); });
+  ajustar();
+}
 
 function pintarFranja() {
   const c = E.config.clasificacion, f = $('#franja');
@@ -78,39 +118,87 @@ function escucharEventos() {
   }, 1000);
 }
 
-// ---------- Pila de navegación (empuje + gesto de volver desde el borde) ----------
-const vistas = [];
-function montarRaiz(nodo) { vistas.splice(0).forEach((v) => v.remove()); pila.innerHTML = ''; pila.append(nodo); vistas.push(nodo); detalle = null; }
-function empujar(nodo) {
-  const abajo = vistas[vistas.length - 1];
-  nodo.classList.add('entrando');
-  nodo.insertAdjacentHTML('beforeend', '<div class="sombra-pila"></div>');
-  pila.append(nodo); vistas.push(nodo);
-  if (!abajo.querySelector(':scope > .sombra-pila')) abajo.insertAdjacentHTML('beforeend', '<div class="sombra-pila"></div>');
-  nodo.getBoundingClientRect();
-  if (reducido) { nodo.classList.remove('entrando'); nodo.style.opacity = 0; nodo.style.transition = 'opacity 200ms ease'; requestAnimationFrame(() => (nodo.style.opacity = 1)); return; }
-  nodo.classList.add('anim'); abajo.classList.add('anim');
-  nodo.classList.remove('entrando');
-  nodo.style.transform = 'translateX(0)'; abajo.style.transform = 'translateX(-30%)';
-  abajo.querySelector(':scope > .sombra-pila').style.opacity = 0.18;
+// ---------- Resortes (skill apple-design) ----------
+// Parámetros de diseñador de Apple: amortiguación (1 = sin rebote) y respuesta (s). Arrancan desde donde el ojo
+// ve el elemento y con la velocidad del dedo: no hay costura entre arrastrar y soltar, y se pueden interrumpir.
+function resorte({ desde, hasta, velocidad = 0, amortiguacion = 1, respuesta = 0.4, alCambiar, alTerminar }) {
+  if (reducido) { alCambiar(hasta); alTerminar?.(); return { parar() {} }; }
+  const w = (2 * Math.PI) / respuesta, k = w * w, c = 2 * amortiguacion * w;
+  let x = desde - hasta, v = velocidad, t0 = performance.now(), vivo = true, id = 0;
+  const paso = (t) => {
+    if (!vivo) return;
+    const dt = Math.min(0.064, (t - t0) / 1000); t0 = t;
+    for (let s = dt; s > 1e-6; s -= 0.004) { const h = Math.min(0.004, s); v += (-k * x - c * v) * h; x += v * h; }
+    if (Math.abs(x) < 0.4 && Math.abs(v) < 8) { vivo = false; alCambiar(hasta); alTerminar?.(); return; }
+    alCambiar(hasta + x);
+    id = requestAnimationFrame(paso);
+  };
+  id = requestAnimationFrame(paso);
+  return { parar() { vivo = false; cancelAnimationFrame(id); } };
 }
-function volver() {
-  if (vistas.length < 2) return;
-  const arriba = vistas.pop(), abajo = vistas[vistas.length - 1];
-  arriba.classList.add('anim'); abajo.classList.add('anim');
-  arriba.style.transform = 'translateX(100%)'; abajo.style.transform = '';
-  const s = abajo.querySelector(':scope > .sombra-pila'); if (s) s.style.opacity = 0;
-  setTimeout(() => { arriba.dispatchEvent(new Event('desmontar')); arriba.remove(); }, reducido ? 0 : 400);
-  if (detalle && detalle.v === arriba) detalle = null;
-  if (vistas.length === 1 && E.pestana === 'alertas') setTimeout(refrescarAlertas, reducido ? 0 : 420);
-}
-// Proyección de impulso de Apple y rubber-band.
+// Proyección de impulso de Apple: dónde se detendría lo que se lanzó con el dedo.
 const proyectar = (v, d = 0.998) => ((v / 1000) * d) / (1 - d);
+// Goma: pasado el borde, el elemento sigue cada vez menos al dedo.
 const goma = (x, dim, c = 0.55) => (x * dim * c) / (dim + c * Math.abs(x));
 function seguidor() {
   const h = [];
   return { add(v) { h.push({ v, t: performance.now() }); if (h.length > 6) h.shift(); },
     vel() { if (h.length < 2) return 0; const a = h[0], b = h[h.length - 1]; const dt = b.t - a.t; return dt > 0 ? ((b.v - a.v) / dt) * 1000 : 0; } };
+}
+
+// ---------- Háptica: Android vibra; en iPhone (iOS 18+) se usa el interruptor nativo, que da un toque del sistema ----------
+let palanca = null;
+function prepararHaptico() {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  if (!ios || navigator.vibrate) return;
+  palanca = el('<label aria-hidden="true" style="position:fixed;left:-40px;top:0;width:1px;height:1px;overflow:hidden;opacity:0.01;pointer-events:none"><input type="checkbox" switch tabindex="-1"></label>');
+  document.body.append(palanca);
+}
+// Uno por acción, en el mismo instante que lo visual, nunca solo (siempre hay respuesta en pantalla).
+function haptico(tipo = 'ligero') {
+  if (navigator.vibrate) { vibrar({ ligero: 8, seleccion: 5, exito: [12, 40, 12], firme: 18 }[tipo]); return; }
+  if (!palanca) return;
+  palanca.click();
+  if (tipo === 'exito') setTimeout(() => palanca.click(), 90);
+}
+
+// ---------- Pila de navegación (empuje con resorte + gesto de volver desde el borde) ----------
+const vistas = [];
+let animPila = null;
+const anchoPila = () => pila.clientWidth || 393;
+function montarRaiz(nodo) { animPila?.parar(); vistas.splice(0).forEach((v) => v.remove()); pila.innerHTML = ''; pila.append(nodo); vistas.push(nodo); detalle = null; }
+// x: cuánto está corrida la vista de arriba (0 = en su lugar). La de abajo se mueve un 30 % y se oscurece un poco.
+function posPila(arriba, abajo, x) {
+  const w = anchoPila();
+  arriba._x = x;
+  arriba.style.transform = `translate3d(${x}px,0,0)`;
+  if (!abajo) return;
+  abajo.style.transform = `translate3d(${-0.3 * w * (1 - x / w)}px,0,0)`;
+  const s = abajo.querySelector(':scope > .sombra-pila');
+  if (s) s.style.opacity = String(0.18 * (1 - x / w));
+}
+function empujar(nodo) {
+  const abajo = vistas[vistas.length - 1];
+  nodo.insertAdjacentHTML('beforeend', '<div class="sombra-pila"></div>');
+  if (!abajo.querySelector(':scope > .sombra-pila')) abajo.insertAdjacentHTML('beforeend', '<div class="sombra-pila"></div>');
+  pila.append(nodo); vistas.push(nodo);
+  animPila?.parar();
+  if (reducido) { nodo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease' }); return; }
+  posPila(nodo, abajo, anchoPila());
+  animPila = resorte({ desde: anchoPila(), hasta: 0, respuesta: 0.42, amortiguacion: 1, alCambiar: (x) => posPila(nodo, abajo, x) });
+}
+function volver(velocidad = 0) {
+  if (vistas.length < 2) return;
+  const arriba = vistas.pop(), abajo = vistas[vistas.length - 1];
+  if (detalle && detalle.v === arriba) detalle = null;
+  animPila?.parar();
+  const fin = () => {
+    arriba.dispatchEvent(new Event('desmontar')); arriba.remove();
+    abajo.style.transform = ''; abajo.querySelector(':scope > .sombra-pila')?.style.setProperty('opacity', '0');
+    if (vistas.length === 1 && E.pestana === 'alertas') refrescarAlertas();
+  };
+  if (reducido) { arriba.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease' }).onfinish = fin; return; }
+  animPila = resorte({ desde: arriba._x ?? 0, hasta: anchoPila(), velocidad, respuesta: 0.38, amortiguacion: 1, alCambiar: (x) => posPila(arriba, abajo, x), alTerminar: fin });
 }
 function bordePila() {
   pila.addEventListener('pointerdown', (e) => {
@@ -118,57 +206,59 @@ function bordePila() {
     const r = pila.getBoundingClientRect();
     if (e.clientX - r.left > 24) return;
     const arriba = vistas[vistas.length - 1], abajo = vistas[vistas.length - 2];
-    const ancho = r.width, x0 = e.clientX, seg = seguidor();
-    let x = 0;
-    arriba.classList.remove('anim'); abajo.classList.remove('anim');
-    const sombra = abajo.querySelector(':scope > .sombra-pila');
+    animPila?.parar(); // se agarra a mitad de camino y sigue desde donde se ve
+    const w = anchoPila(), inicio = arriba._x ?? 0, x0 = e.clientX, seg = seguidor();
+    let x = inicio;
     pila.setPointerCapture(e.pointerId);
-    const mover = (ev) => {
-      x = Math.max(0, ev.clientX - x0); seg.add(ev.clientX);
-      arriba.style.transform = `translateX(${x}px)`; abajo.style.transform = `translateX(${-30 + (x / ancho) * 30}%)`;
-      if (sombra) sombra.style.opacity = 0.18 * (1 - x / ancho);
-    };
+    const mover = (ev) => { x = Math.max(0, inicio + ev.clientX - x0); seg.add(ev.clientX); posPila(arriba, abajo, x); };
     const soltar = () => {
       pila.removeEventListener('pointermove', mover); pila.removeEventListener('pointerup', soltar); pila.removeEventListener('pointercancel', soltar);
-      if (x + proyectar(seg.vel()) > ancho / 2) volver();
-      else { arriba.classList.add('anim'); abajo.classList.add('anim'); arriba.style.transform = 'translateX(0)'; abajo.style.transform = 'translateX(-30%)'; if (sombra) sombra.style.opacity = 0.18; }
+      const v = seg.vel();
+      if (x + proyectar(v) > w / 2) volver(v); // decide la velocidad, no solo la distancia
+      else animPila = resorte({ desde: x, hasta: 0, velocidad: v, respuesta: 0.35, amortiguacion: 1, alCambiar: (n) => posPila(arriba, abajo, n) });
     };
     pila.addEventListener('pointermove', mover); pila.addEventListener('pointerup', soltar); pila.addEventListener('pointercancel', soltar);
   });
 }
 
-// ---------- Hojas desde abajo ----------
+// ---------- Hojas desde abajo (resorte, arrastre 1:1, goma y proyección de impulso) ----------
 function abrirHoja({ titulo, cuerpo, pie = '', alMontar }) {
   const velo = el('<div class="velo"></div>');
   const hoja = el(`<div class="hoja" role="dialog" aria-modal="true" aria-label="${esc(titulo)}"><div class="asa"></div>
     <div class="cab"><h2>${titulo}</h2><button class="boton-icono cerrar" aria-label="Cerrar">${ico('x')}</button></div>
     <div class="cuerpo">${cuerpo}</div>${pie ? `<div class="pie">${pie}</div>` : ''}</div>`);
+  velo.style.transition = 'none';
   tel.append(velo, hoja);
-  let alto = 0, abierta = true;
-  hoja.getBoundingClientRect(); hoja.classList.add('anim');
-  requestAnimationFrame(() => { hoja.style.transform = 'translateY(0)'; velo.classList.add('abierto'); alto = hoja.offsetHeight; });
-  const cerrar = (luego) => {
+  const alto = hoja.offsetHeight;
+  let y = alto, anim = null, abierta = true;
+  const poner = (n) => { y = n; hoja.style.transform = `translate3d(0,${n}px,0)`; velo.style.opacity = String(Math.max(0, Math.min(1, 1 - n / alto))); };
+  poner(alto);
+  if (reducido) { poner(0); hoja.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); }
+  else anim = resorte({ desde: alto, hasta: 0, respuesta: 0.35, amortiguacion: 1, alCambiar: poner });
+  const cerrar = (luego, velocidad = 0) => {
     if (!abierta) return; abierta = false;
-    hoja.classList.add('anim'); hoja.style.transform = 'translateY(100%)'; velo.style.opacity = 0;
-    setTimeout(() => { hoja.remove(); velo.remove(); if (typeof luego === 'function') luego(); }, 300);
+    anim?.parar();
+    // Sale por el mismo camino por el que entró; sin rebote para no pasarse del borde.
+    anim = resorte({ desde: y, hasta: alto, velocidad: typeof velocidad === 'number' ? velocidad : 0, respuesta: 0.3, amortiguacion: 1, alCambiar: poner,
+      alTerminar: () => { hoja.remove(); velo.remove(); if (typeof luego === 'function') luego(); } });
   };
-  velo.addEventListener('click', cerrar);
-  $('.cerrar', hoja).addEventListener('click', cerrar);
+  velo.addEventListener('click', () => cerrar());
+  $('.cerrar', hoja).addEventListener('click', () => cerrar());
   const agarrar = (e) => {
     if (e.target.closest('button')) return;
-    alto = hoja.offsetHeight;
-    const y0 = e.clientY, seg = seguidor(); let y = 0;
-    const inicio = new DOMMatrix(getComputedStyle(hoja).transform).m42; // desde donde el ojo la ve
-    hoja.classList.remove('anim'); velo.style.transition = 'none';
+    anim?.parar(); // agarrarla a mitad de camino la detiene donde está
+    const y0 = e.clientY, inicio = y, seg = seguidor();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const mover = (ev) => { const d = inicio + ev.clientY - y0; seg.add(ev.clientY); y = d >= 0 ? d : goma(d, alto); hoja.style.transform = `translateY(${y}px)`; velo.style.opacity = Math.max(0, 1 - y / alto); };
+    const mover = (ev) => { const d = inicio + ev.clientY - y0; seg.add(ev.clientY); poner(d >= 0 ? d : goma(d, alto)); };
     const soltar = (ev) => {
-      ev.currentTarget.removeEventListener('pointermove', mover); ev.currentTarget.removeEventListener('pointerup', soltar);
-      velo.style.transition = '';
-      if (y + proyectar(seg.vel()) > alto * 0.4) cerrar();
-      else { hoja.classList.add('anim'); hoja.style.transform = 'translateY(0)'; velo.style.opacity = 1; }
+      ev.currentTarget.removeEventListener('pointermove', mover); ev.currentTarget.removeEventListener('pointerup', soltar); ev.currentTarget.removeEventListener('pointercancel', soltar);
+      const v = seg.vel();
+      if (y + proyectar(v) > alto * 0.4) { cerrar(null, v); return; } // una sacudida basta
+      // Vuelve a su sitio con la velocidad del dedo; aquí sí un poco de rebote, porque hubo impulso.
+      anim = resorte({ desde: y, hasta: 0, velocidad: v, respuesta: 0.3, amortiguacion: 0.8, alCambiar: poner });
+      if (Math.abs(y) > 8) haptico('ligero');
     };
-    e.currentTarget.addEventListener('pointermove', mover); e.currentTarget.addEventListener('pointerup', soltar);
+    e.currentTarget.addEventListener('pointermove', mover); e.currentTarget.addEventListener('pointerup', soltar); e.currentTarget.addEventListener('pointercancel', soltar);
   };
   $('.asa', hoja).addEventListener('pointerdown', agarrar);
   $('.cab', hoja).addEventListener('pointerdown', agarrar);
@@ -233,18 +323,39 @@ function avisoDesconexion() {
   return `<div class="aviso-franja" role="status">${ico('wifiOff', 'chico')}<div><b>Datos desactualizados hace <span class="num">${viejo}</span> s</b>${c.estado === 'conectando' ? 'Conectando…' : `Sin conexión con la estación${reint !== null ? `. Reintento en ${reint} s` : ''}`}${cola}.</div></div>`;
 }
 
-// ---------- Raíz con pestañas (cambiar de pestaña no se anima) ----------
+// ---------- Raíz con pestañas ----------
+// Cambiar de pestaña no desliza el contenido (son pares, no hay profundidad): lo que se mueve es la pastilla
+// de la pestaña elegida, 250 ms ease-in-out. La primera vez se coloca sin animar.
 const PESTANAS = [{ id: 'alertas', nombre: 'Alertas', icono: 'bell' }, { id: 'fuentes', nombre: 'Fuentes', icono: 'video' }, { id: 'mapa', nombre: 'Mapa', icono: 'map' }, { id: 'cuenta', nombre: 'Cuenta', icono: 'user' }];
-export function montarApp(pestana = 'alertas') {
+let globoAntes = 0;
+export function montarApp(pestana = 'alertas', { entrada = false } = {}) {
   raiz = el(`<section class="vista" id="raiz"><div id="contenido" style="flex:1;display:flex;flex-direction:column;min-height:0;position:relative"></div>
-    <nav class="pestanas" role="tablist">${PESTANAS.map((p) => `<button class="pestana" role="tab" data-pestana="${p.id}" aria-selected="false"><span class="ico">${ico(p.icono, 'chico')}</span><span>${p.nombre}</span></button>`).join('')}</nav></section>`);
+    <nav class="pestanas" role="tablist"><span class="indicador-pestana" aria-hidden="true"></span>${PESTANAS.map((p) => `<button class="pestana" role="tab" data-pestana="${p.id}" aria-selected="false"><span class="ico">${ico(p.icono, 'chico')}</span><span class="rotulo-pestana">${p.nombre}</span></button>`).join('')}</nav></section>`);
   montarRaiz(raiz);
-  $$('.pestana', raiz).forEach((b) => b.addEventListener('click', () => irA(b.dataset.pestana)));
+  $$('.pestana', raiz).forEach((b) => b.addEventListener('click', () => { if (E.pestana !== b.dataset.pestana) irA(b.dataset.pestana); }));
+  globoAntes = E.alertas.filter((a) => a.status === 'new').length;
   irA(pestana);
+  requestAnimationFrame(() => { moverIndicador(false); requestAnimationFrame(() => $('.indicador-pestana', raiz)?.classList.add('listo')); });
+  if (entrada) entrar($('#contenido', raiz));
+  addEventListener('resize', () => moverIndicador(false));
+}
+function moverIndicador() {
+  if (!raiz) return;
+  const nav = $('.pestanas', raiz), ind = $('.indicador-pestana', nav), b = $(`[data-pestana="${E.pestana}"] .ico`, nav);
+  if (!ind || !b) return;
+  const r = b.getBoundingClientRect(), n = nav.getBoundingClientRect();
+  ind.style.transform = `translate3d(${r.left - n.left}px, ${r.top - n.top}px, 0)`;
+}
+/** Al abrir la app (y solo entonces) el contenido entra escalonado: 300 ms, 40 ms entre piezas. */
+function entrar(cont) {
+  const piezas = [...$$('.encabezado, .subtitulo, .filtros, [data-zona="desconexion"] > *', cont), ...$$('.lista > *', cont).slice(0, 7)];
+  piezas.forEach((p, i) => p.animate(reducido ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+    { duration: reducido ? 200 : 300, delay: reducido ? 0 : i * 40, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' }));
 }
 function irA(id) {
   E.pestana = id;
   $$('.pestana', raiz).forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pestana === id)));
+  moverIndicador();
   const cont = $('#contenido', raiz);
   cont.innerHTML = '';
   cont.append({ alertas: pantallaAlertas, fuentes: pantallaFuentes, mapa: pantallaMapa, cuenta: pantallaCuenta }[id]());
@@ -255,10 +366,13 @@ function actualizarGlobo() {
   const n = E.alertas.filter((a) => a.status === 'new').length;
   const b = $('[data-pestana="alertas"]', raiz);
   let g = $('.globo', b);
-  if (!n) { g?.remove(); b.setAttribute('aria-label', 'Alertas'); return; }
+  if (!n) { g?.remove(); b.setAttribute('aria-label', 'Alertas'); globoAntes = 0; return; }
   if (!g) { g = el('<span class="globo num"></span>'); b.append(g); }
   g.textContent = n > 99 ? '99+' : n;
   b.setAttribute('aria-label', `Alertas, ${n} nuevas`);
+  // Sube el número: el globo aparece con un pequeño empujón (cambio de estado, no decoración).
+  if (n > globoAntes && !reducido) g.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1.12)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  globoAntes = n;
 }
 
 // ---------- Alertas ----------
@@ -345,7 +459,7 @@ function refrescarFila(a) {
 
 // Inserción de una alerta nueva: FLIP (solo transform/opacity), nunca animar la altura.
 function llegaAlerta(a) {
-  vibrar(VIBRA_ALERTA);
+  if (navigator.vibrate) vibrar(VIBRA_ALERTA); else haptico('exito'); // en iPhone solo suena si la app tiene el foco
   actualizarGlobo();
   const enLista = E.pestana === 'alertas' && vistas.length === 1 && raiz && $('#lista', raiz);
   if (!enLista) { aviso('Nueva alerta', `${CL[a.cls].nombre} · ${pct(a.conf)} · ${a.fuente}`, { icono: 'bell', alTocar: () => abrirAlerta(a.id) }); return; }
@@ -502,6 +616,9 @@ function repintarDetalle() {
     (puedeClasificar() ? `<button class="fila" data-nota>${ico('notePlus')}<span class="crece">Añadir nota</span></button>` : a.notas.length ? '' : '<div class="fila"><span class="crece">Sin notas</span></div>');
   $('[data-historial]', v).innerHTML = a.historial.map((h) => `<div class="fila"><span class="eti num" style="width:64px">${fmtHora(h.t).slice(0, 5)}</span><span class="crece">${esc(h.que)}<small>${esc(h.quien)}</small></span></div>`).join('');
   const barra = $('[data-barra]', v);
+  const clave = `${a.status}:${a.pendiente}`;
+  if (detalle.ultimo && detalle.ultimo !== clave && !reducido) requestAnimationFrame(() => [...barra.children].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: i * 30, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'backwards' })));
+  detalle.ultimo = clave;
   if (!puedeClasificar()) { barra.className = 'barra-acciones decidida'; barra.innerHTML = '<span class="decision">Solo lectura: tu rol no clasifica alertas.</span>'; return; }
   if (decidida(a)) {
     barra.className = 'barra-acciones decidida';
@@ -517,7 +634,7 @@ const TEXTO_ACCION = {
   duplicate: ['Marcada como duplicada', 'Se agrupó con la alerta original.'], escalated: ['Escalada a supervisor', 'El supervisor de turno recibió el aviso.'], seen: ['Queda como vista', 'Sigue en «Por decidir».'],
 };
 async function decidir(a, status, extra = {}) {
-  vibrar(status === 'confirmed' ? [12, 40, 12] : 10);
+  haptico(status === 'confirmed' ? 'exito' : 'ligero');
   const r = await F.accion(a.id, { status, ...extra });
   const [t1, t2] = TEXTO_ACCION[status];
   if (r === 'en_cola') aviso('Guardada en el teléfono', 'Sin señal: se enviará sola al volver el enlace.', { icono: 'clock' });
@@ -780,7 +897,7 @@ function pantallaVivo(f) {
   v.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if ('volver' in b.dataset) return volver();
-    if (b.dataset.modo) { if (b.dataset.modo === 'video' && !hayVideo) return aviso('Sin video', 'La estación no publica video para esta fuente.', { icono: 'info' }); forzado = true; modo = b.dataset.modo; vibrar(8); return pintarModo(); }
+    if (b.dataset.modo) { if (b.dataset.modo === 'video' && !hayVideo) return aviso('Sin video', 'La estación no publica video para esta fuente.', { icono: 'info' }); if (modo === b.dataset.modo) return; forzado = true; modo = b.dataset.modo; haptico('seleccion'); return pintarModo(); }
     if (b.dataset.id) return abrirAlerta(b.dataset.id);
     if ('max' in b.dataset) { const d = $('[data-video]', v); (d.requestFullscreen?.() ?? d.webkitRequestFullscreen?.())?.catch?.(() => {}); }
   });
@@ -802,7 +919,7 @@ function fichaMapa(n, id) {
   const ficha = $('[data-ficha]', n), a = alerta(id);
   if (!a) { ficha.classList.remove('visible'); return; }
   ficha.innerHTML = `${miniatura(a, 56)}<span><b style="font-weight:600">${CL[a.cls].nombre} · ${pct(a.conf)}</b><br><span style="font-size:14px;color:var(--tinta2)" class="num">${esc(a.id)} · ${hace(a.t)} · ± ${a.geo ? a.geo.err : '–'} m</span></span><button class="boton suave" data-abrir="${esc(a.id)}">Abrir</button>`;
-  ficha.classList.add('visible'); vibrar(8);
+  ficha.classList.add('visible'); haptico('seleccion');
 }
 function mapaComun(n) {
   $('[data-capa]', n).addEventListener('click', (e) => { const g = e.target.closest('[data-det]'); g ? fichaMapa(n, g.dataset.det) : $('[data-ficha]', n).classList.remove('visible'); });
@@ -935,7 +1052,7 @@ function pantallaCuenta() {
   requestAnimationFrame(() => pintar(false));
   n.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.tema) { E.temaElegido = b.dataset.tema; localStorage.setItem('va-tema', E.temaElegido); pintar(true); setTimeout(aplicarTema, 120); return; }
+    if (b.dataset.tema) { if (E.temaElegido === b.dataset.tema) return; E.temaElegido = b.dataset.tema; localStorage.setItem('va-tema', E.temaElegido); haptico('seleccion'); pintar(true); setTimeout(aplicarTema, 120); return; }
     if ('avisos' in b.dataset) {
       vibrar(VIBRA_ALERTA);
       const r = await F.activarAvisos().catch(() => 'error');
@@ -974,7 +1091,8 @@ export function pantallaLogin() {
     btn.disabled = true; btn.textContent = 'Entrando…';
     try {
       await F.entrar($('#u', v).value, $('#c', v).value, o.value);
-      montarApp('alertas');
+      haptico('exito');
+      montarApp('alertas', { entrada: true });
     } catch (err) {
       o.value = ''; btn.disabled = false; btn.textContent = 'Entrar';
       const msj = err.codigo === 'locked' ? `Demasiados intentos. Espera ${Math.ceil((err.cuerpo?.retry_after_s ?? 300) / 60)} min.`
@@ -996,7 +1114,7 @@ export function pantallaBloqueo() {
     const b = e.target.closest('button'); if (!b) return;
     if ('desbloquear' in b.dataset) {
       const r = await F.desbloquear().catch(() => false);
-      if (r === true) { ultimoUso = Date.now(); montarApp(E.pestana || 'alertas'); }
+      if (r === true) { ultimoUso = Date.now(); haptico('exito'); montarApp(E.pestana || 'alertas', { entrada: true }); }
       else if (r === 'sin_sesion') pantallaLogin();
       else aviso('No se pudo desbloquear', 'Prueba otra vez o entra con tu contraseña.', { icono: 'lock' });
     }
@@ -1023,7 +1141,7 @@ function pantallaRestringido() {
     <button class="boton fuerte grande ancho" data-revisar>Volver a revisar</button>
   </div></section>`);
   montarRaiz(v);
-  $('[data-revisar]', v).addEventListener('click', () => montarApp('alertas'));
+  $('[data-revisar]', v).addEventListener('click', () => montarApp('alertas', { entrada: true }));
 }
 export function pantallaBorrado() {
   raiz = null;
